@@ -1,0 +1,3 @@
+Welcome to MERN Stack Development.
+We are building an e-commerce application.
+Node.js streams help us process large files efficiently.
