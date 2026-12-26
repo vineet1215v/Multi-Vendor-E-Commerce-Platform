@@ -37,9 +37,17 @@ dotenv.config();
 const app = express();
 app.set("trust proxy", 1);
 
-const allowedOrigins = process.env.FRONTEND_URL
-  ? process.env.FRONTEND_URL.split(",").map((origin) => origin.trim())
-  : ["http://localhost:5173"];
+const configuredOrigins = process.env.FRONTEND_URL
+  ? process.env.FRONTEND_URL.split(",").map((origin) => origin.trim().replace(/\/+$/, ""))
+  : [];
+
+const defaultOrigins = [
+  "http://localhost:5173",
+  "https://bazaara.onrender.com",
+  "https://bazaara-frontend.onrender.com"
+];
+
+const allowedOrigins = Array.from(new Set([...configuredOrigins, ...defaultOrigins]));
 
 app.use(requestCorrelation);
 app.use(securityHeaders);

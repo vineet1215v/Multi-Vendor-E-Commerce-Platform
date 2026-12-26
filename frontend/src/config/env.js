@@ -1,5 +1,13 @@
+const resolveDefaultApiUrl = () => {
+  if (import.meta.env.VITE_API_URL) return import.meta.env.VITE_API_URL
+  if (typeof window !== 'undefined' && window.location.hostname.endsWith('.onrender.com')) {
+    return 'https://bazaara-backend.onrender.com/api'
+  }
+  return 'http://localhost:5000/api'
+}
+
 export const env = {
-  apiUrl: import.meta.env.VITE_API_URL || 'http://localhost:5000/api',
+  apiUrl: resolveDefaultApiUrl(),
   dataMode: import.meta.env.VITE_DATA_MODE || 'mock', // 'mock' | 'api' | 'hybrid'
   appName: import.meta.env.VITE_APP_NAME || 'Bazaara',
   currency: import.meta.env.VITE_CURRENCY || 'INR',
