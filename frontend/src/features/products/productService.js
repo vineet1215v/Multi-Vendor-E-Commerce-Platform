@@ -79,6 +79,17 @@ function applyClientFilters(items, params = {}) {
   return list
 }
 
+const CATEGORY_SLUG_TO_NAME = {
+  'home-kitchen': 'Home & Kitchen',
+  'beauty-care': 'Beauty & Care',
+  'bags-travel': 'Bags & Travel',
+  'sports-fitness': 'Sports & Fitness',
+  electronics: 'Electronics',
+  fashion: 'Fashion',
+  footwear: 'Footwear',
+  watches: 'Watches',
+}
+
 export const productService = {
   async getProducts(params = {}) {
     if (shouldUseRealApi('products')) {
@@ -86,10 +97,17 @@ export const productService = {
         page: params.page || 1,
         limit: params.limit || 12,
       }
-      if (params.search) apiParams.search = params.search
-      if (params.category && params.category !== 'all') apiParams.category = params.category
-      if (params.minPrice !== '' && params.minPrice !== undefined) apiParams.minPrice = String(params.minPrice)
-      if (params.maxPrice !== '' && params.maxPrice !== undefined) apiParams.maxPrice = String(params.maxPrice)
+      if (params.search?.trim()) apiParams.search = params.search.trim()
+      if (params.category && params.category !== 'all') {
+        apiParams.category =
+          CATEGORY_SLUG_TO_NAME[params.category.toLowerCase()] || params.category
+      }
+      if (params.minPrice !== '' && params.minPrice !== undefined && params.minPrice !== null) {
+        apiParams.minPrice = String(params.minPrice)
+      }
+      if (params.maxPrice !== '' && params.maxPrice !== undefined && params.maxPrice !== null) {
+        apiParams.maxPrice = String(params.maxPrice)
+      }
       if (['price_asc', 'price_desc', 'newest'].includes(params.sort)) apiParams.sort = params.sort
 
       const res = await axiosInstance.get('/products', { params: apiParams })

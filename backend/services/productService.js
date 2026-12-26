@@ -3,6 +3,23 @@ import Product from "../models/Product.js";
 
 const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+const CATEGORY_SLUG_MAP = {
+    "home-kitchen": "Home & Kitchen",
+    "beauty-care": "Beauty & Care",
+    "bags-travel": "Bags & Travel",
+    "sports-fitness": "Sports & Fitness",
+    electronics: "Electronics",
+    fashion: "Fashion",
+    footwear: "Footwear",
+    watches: "Watches"
+};
+
+const normalizeCategoryFilter = (raw) => {
+    const trimmed = String(raw || "").trim();
+    const mapped = CATEGORY_SLUG_MAP[trimmed.toLowerCase()];
+    return mapped || trimmed;
+};
+
 export const getAllProducts = async (query) => {
     const filter = { isActive: true };
 
@@ -11,8 +28,9 @@ export const getAllProducts = async (query) => {
     }
 
     if (query.category) {
+        const resolvedCategory = normalizeCategoryFilter(query.category);
         filter.category = {
-            $regex: `^${escapeRegex(query.category)}$`,
+            $regex: `^${escapeRegex(resolvedCategory)}$`,
             $options: "i"
         };
     }

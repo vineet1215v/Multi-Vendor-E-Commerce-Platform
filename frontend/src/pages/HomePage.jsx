@@ -132,11 +132,18 @@ export function HomePage() {
   }, [])
 
   const currentHero = HERO_SLIDES[slide]
-  const trending = products.filter((p) => p.isTrending)
-  const bestSellers = products.filter((p) => p.isBestSeller)
-  const deals = products.filter((p) => p.isDeal)
-  const newArrivals = products.filter((p) => p.isNewArrival)
   const topRated = [...products].sort((a, b) => (b.rating || 0) - (a.rating || 0))
+  const dealsList = products.filter((p) => p.isDeal || (p.discountedPrice && p.discountedPrice < p.price))
+  const deals = dealsList.length > 0 ? dealsList : products.slice(0, 4)
+  const trendingList = products.filter((p) => p.isTrending)
+  const trending = trendingList.length > 0 ? trendingList : products.slice(4, 8)
+  const bestSellersList = products.filter((p) => p.isBestSeller)
+  const bestSellers = bestSellersList.length > 0 ? bestSellersList : topRated.slice(0, 4)
+  const newArrivalsList = products.filter((p) => p.isNewArrival)
+  const newArrivals =
+    newArrivalsList.length > 0
+      ? newArrivalsList
+      : [...products].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).slice(0, 4)
 
   const handleNewsletter = (e) => {
     e.preventDefault()
