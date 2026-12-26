@@ -32,7 +32,7 @@ services:
         sync: false
 
   - type: web
-    name: bazaara-frontend
+    name: bazaara
     runtime: static
     rootDir: frontend
     buildCommand: npm ci && npm run build
