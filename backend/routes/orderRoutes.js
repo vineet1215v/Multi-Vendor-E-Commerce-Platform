@@ -1,20 +1,39 @@
 import express from "express";
-
-import { createOrder } from "../controllers/orderController.js";
-
+import {
+  createOrder,
+  getMyOrders,
+  getOrderById
+} from "../controllers/orderController.js";
 import authMiddleware from "../middlewares/authMiddleware.js";
-
 import authorize from "../middlewares/roleMiddleware.js";
+import validate from "../middlewares/validate.js";
+import {
+  createOrderSchema,
+  orderIdParamsSchema
+} from "../validators/orderValidator.js";
 
 const router = express.Router();
 
-router.post("/", createOrder);
+router.use(authMiddleware);
 
 router.post(
   "/",
-  authMiddleware,
   authorize("customer"),
+  validate(createOrderSchema),
   createOrder
+);
+
+router.get(
+  "/",
+  authorize("customer", "admin"),
+  getMyOrders
+);
+
+router.get(
+  "/:id",
+  authorize("customer", "admin"),
+  validate(orderIdParamsSchema, "params"),
+  getOrderById
 );
 
 export default router;

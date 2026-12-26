@@ -90,6 +90,29 @@ const productSchema = new mongoose.Schema(
       trim: true
     },
 
+    images: {
+      type: [String],
+      default: []
+    },
+
+    rating: {
+      type: Number,
+      min: 0,
+      max: 5,
+      default: 0
+    },
+
+    reviewCount: {
+      type: Number,
+      min: 0,
+      default: 0
+    },
+
+    externalId: {
+      type: String,
+      trim: true
+    },
+
     colors: {
       type: [String],
       default: []
@@ -158,6 +181,12 @@ productSchema.index({
   name: "text",
   description: "text"
 });
+
+// Idempotent external catalog sync lookup
+productSchema.index(
+  { externalId: 1 },
+  { unique: true, sparse: true }
+);
 
 
 

@@ -41,8 +41,36 @@ export const getProductById = async (req, res, next) => {
   }
 };
 
+const ensureProductOwnership = async (id, user) => {
+    const existing = await productService.getProductById(id);
+
+    if (!existing) {
+        throw new AppError("Product not found", 404);
+    }
+
+    if (user?.role === "seller") {
+        const ownerId = existing.seller?._id
+            ? existing.seller._id.toString()
+            : existing.seller?.toString();
+
+        if (!ownerId || ownerId !== user.userId) {
+            throw new AppError("You are not authorized to modify this product", 403);
+        }
+    }
+
+    return existing;
+};
+
 export const createProduct = async (req, res) => {
-    const product = await productService.createProduct(req.body);
+    // Derive seller from authenticated user context for seller role
+    const sellerId = req.user?.role === "admin" && req.body.seller
+        ? req.body.seller
+        : req.user?.userId || req.body.seller;
+
+    const product = await productService.createProduct({
+        ...req.body,
+        seller: sellerId
+    });
 
     logger.info(`Product created: ${product.name}`);
 
@@ -55,6 +83,10 @@ export const createProduct = async (req, res) => {
 
 export const updateProduct = async (req, res) => {
     const { id } = req.validatedParams;
+
+    if (req.user) {
+        await ensureProductOwnership(id, req.user);
+    }
 
     const product = await productService.updateProduct(
         id,
@@ -74,6 +106,10 @@ export const updateProduct = async (req, res) => {
 export const patchProduct = async (req, res) => {
     const { id } = req.validatedParams;
 
+    if (req.user) {
+        await ensureProductOwnership(id, req.user);
+    }
+
     const product = await productService.patchProduct(id, req.body);
 
     if (!product) {
@@ -90,6 +126,10 @@ export const patchProduct = async (req, res) => {
 export const deleteProduct = async (req, res) => {
     const { id } = req.validatedParams;
 
+    if (req.user) {
+        await ensureProductOwnership(id, req.user);
+    }
+
     const product = await productService.deleteProduct(id);
 
     if (!product) {
@@ -100,9 +140,6 @@ export const deleteProduct = async (req, res) => {
         message: "Product deleted successfully",
         data: product
     });
-
-
-
 };
 
 
@@ -127,6 +164,10 @@ export const getSellerAnalytics = async (req, res, next) => {
   try {
 
     const { sellerId } = req.validatedParams;
+
+    if (req.user?.role === "seller" && sellerId !== req.user.userId) {
+      throw new AppError("You are not authorized to view another seller's analytics", 403);
+    }
 
     const analytics = await productService.getSellerProductAnalytics(
       sellerId

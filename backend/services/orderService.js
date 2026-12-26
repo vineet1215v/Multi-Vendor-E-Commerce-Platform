@@ -1,21 +1,31 @@
 import mongoose from "mongoose";
-
 import Product from "../models/Product.js";
 import Order from "../models/Order.js";
+import AppError from "../utils/AppError.js";
+import { emitToRole, emitToUser } from "../sockets/socketServer.js";
+import { createAndEmitNotification } from "../routes/notificationRoutes.js";
+
+const getAuthoritativePrice = (product) => {
+  if (
+    product.discountedPrice != null &&
+    product.discountedPrice > 0 &&
+    product.discountedPrice < product.price
+  ) {
+    return product.discountedPrice;
+  }
+  return product.price;
+};
 
 export const placeOrder = async (customerId, items) => {
-
   const session = await mongoose.startSession();
 
   try {
     session.startTransaction();
 
     let totalAmount = 0;
-
     const orderItems = [];
 
     for (const item of items) {
-
       const product = await Product.findOneAndUpdate(
         {
           _id: item.productId,
@@ -28,18 +38,20 @@ export const placeOrder = async (customerId, items) => {
           }
         },
         {
-          new: true,
+          returnDocument: "after",
           session
         }
       );
 
       if (!product) {
-        throw new Error(
-          `Product unavailable or insufficient stock: ${item.productId}`
+        throw new AppError(
+          `Product unavailable or insufficient stock: ${item.productId}`,
+          409
         );
       }
 
-      const itemTotal = product.price * item.quantity;
+      const unitPrice = getAuthoritativePrice(product);
+      const itemTotal = unitPrice * item.quantity;
 
       totalAmount += itemTotal;
 
@@ -47,7 +59,7 @@ export const placeOrder = async (customerId, items) => {
         product: product._id,
         productName: product.name,
         quantity: item.quantity,
-        priceAtPurchase: product.price
+        priceAtPurchase: unitPrice
       });
     }
 
@@ -64,17 +76,50 @@ export const placeOrder = async (customerId, items) => {
 
     await session.commitTransaction();
 
+    // Real-time notifications (executed after transaction commits!)
+    const sellerIds = new Set();
+    for (const item of orderItems) {
+      const prod = await Product.findById(item.product).select("seller stock name").lean();
+      if (prod?.seller) sellerIds.add(prod.seller.toString());
+    }
+
+    emitToRole("admin", "order:created", { orderId: order._id, totalAmount });
+    for (const sellerId of sellerIds) {
+      await createAndEmitNotification({
+        recipient: sellerId,
+        type: "order",
+        title: "New order received",
+        message: `Order #${order._id.toString().slice(-6).toUpperCase()} placed (₹${totalAmount}).`,
+        relatedType: "Order",
+        relatedId: order._id
+      });
+    }
+    emitToUser(customerId, "order:created", { orderId: order._id, totalAmount });
+
     return order;
-
   } catch (error) {
-
     await session.abortTransaction();
-
     throw error;
-
   } finally {
-
     await session.endSession();
-
   }
+};
+
+export const getOrdersForUser = async (user) => {
+  const filter = user.role === "admin" ? {} : { customer: user.userId };
+  return Order.find(filter).sort({ createdAt: -1 });
+};
+
+export const getOrderByIdForUser = async (orderId, user) => {
+  const order = await Order.findById(orderId);
+
+  if (!order) {
+    throw new AppError("Order not found", 404);
+  }
+
+  if (user.role !== "admin" && order.customer.toString() !== user.userId) {
+    throw new AppError("You are not authorized to view this order", 403);
+  }
+
+  return order;
 };

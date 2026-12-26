@@ -5,23 +5,29 @@ import validate from "../middlewares/validate.js";
 import {
   registerController,
   loginController,
-  getMeController
+  getMeController,
+  refreshTokenController,
+  logoutController,
+  forgotPasswordController,
+  resetPasswordController,
+  verifyEmailController,
+  requestOtpController,
+  verifyOtpController,
+  resendVerificationController
 } from "../controllers/authController.js";
-
 import {
   registerSchema,
-  loginSchema
+  loginSchema,
+  forgotPasswordSchema,
+  resetPasswordSchema,
+  verifyEmailSchema,
+  requestOtpSchema,
+  verifyOtpSchema,
+  resendVerificationSchema
 } from "../validators/authValidator.js";
 
+
 import authMiddleware from "../middlewares/authMiddleware.js";
-import { refreshTokenController } from "../controllers/authController.js";
-import { logoutController } from "../controllers/authController.js";
-import { forgotPasswordController } from "../controllers/authController.js";
-import { forgotPasswordSchema } from "../validators/authValidator.js";
-import { resetPasswordController } from "../controllers/authController.js";
-import { resetPasswordSchema } from "../validators/authValidator.js";
-
-
 
 const router = express.Router();
 
@@ -64,6 +70,30 @@ router.post(
   "/reset-password",
   validate(resetPasswordSchema),
   resetPasswordController
+);
+
+router.post(
+  "/verify-email",
+  validate(verifyEmailSchema),
+  verifyEmailController
+);
+
+router.post(
+  "/resend-verification",
+  validate(resendVerificationSchema),
+  resendVerificationController
+);
+
+router.post(
+  "/otp/request",
+  validate(requestOtpSchema),
+  requestOtpController
+);
+
+router.post(
+  "/otp/verify",
+  validate(verifyOtpSchema),
+  verifyOtpController
 );
 
 export default router;

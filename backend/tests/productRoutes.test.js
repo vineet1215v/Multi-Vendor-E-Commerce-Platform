@@ -1,11 +1,30 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import express from "express";
+import jwt from "jsonwebtoken";
 import { test } from "node:test";
 import Product from "../models/Product.js";
 import productRoutes from "../routes/productRoutes.js";
 import productTestRoutes from "../routes/productTestRoutes.js";
 import errorHandler from "../middlewares/errorHandler.js";
+
+const SELLER_ID = "507f1f77bcf86cd799439011";
+const OTHER_SELLER_ID = "507f1f77bcf86cd799439012";
+
+const withSellerToken = async (run, role = "seller", userId = SELLER_ID) => {
+  const prev = process.env.JWT_ACCESS_SECRET;
+  process.env.JWT_ACCESS_SECRET = "test-access-secret";
+  const token = jwt.sign({ role }, process.env.JWT_ACCESS_SECRET, {
+    subject: userId,
+    algorithm: "HS256"
+  });
+  try {
+    await run(token);
+  } finally {
+    if (prev === undefined) delete process.env.JWT_ACCESS_SECRET;
+    else process.env.JWT_ACCESS_SECRET = prev;
+  }
+};
 
 const withServer = async (run, routes = productRoutes, mountPath = "/") => {
   const app = express();
@@ -79,25 +98,46 @@ test("main product route creates products with a validated seller reference", as
   };
 
   try {
-    await withServer(async (baseUrl) => {
-      const response = await fetch(baseUrl, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: "Phone",
-          description: "Smartphone",
-          price: 99,
-          category: "Electronics",
-          stock: 5,
-          sku: "PHO-1234",
-          seller: "507f1f77bcf86cd799439011"
-        })
-      });
-      const body = await response.json();
+    await withSellerToken(async (token) => {
+      await withServer(async (baseUrl) => {
+        const unauthRes = await fetch(baseUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: "Phone",
+            description: "Smartphone",
+            price: 99,
+            category: "Electronics",
+            stock: 5,
+            sku: "PHO-1234",
+            seller: SELLER_ID
+          })
+        });
+        assert.equal(unauthRes.status, 401);
 
-      assert.equal(response.status, 201);
-      assert.equal(body.data.seller, "507f1f77bcf86cd799439011");
-      assert.equal(createdProduct.name, "Phone");
+        const response = await fetch(baseUrl, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`
+          },
+          body: JSON.stringify({
+            name: "Phone",
+            description: "Smartphone",
+            price: 99,
+            category: "Electronics",
+            stock: 5,
+            sku: "PHO-1234",
+            seller: OTHER_SELLER_ID
+          })
+        });
+        const body = await response.json();
+
+        assert.equal(response.status, 201);
+        // Seller role cannot spoof another seller ID on creation
+        assert.equal(body.data.seller, SELLER_ID);
+        assert.equal(createdProduct.name, "Phone");
+      });
     });
   } finally {
     Product.create = originalCreate;
@@ -133,53 +173,88 @@ test("product-by-ID route validates IDs and uses the service model query", async
 });
 
 test("create rejects data missing fields required by the product model", async () => {
-  await withServer(async (baseUrl) => {
-    const response = await fetch(baseUrl, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        name: "Phone",
-        price: 99,
-        category: "Electronics",
-        stock: 5
-      })
-    });
-    const body = await response.json();
+  await withSellerToken(async (token) => {
+    await withServer(async (baseUrl) => {
+      const response = await fetch(baseUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          name: "Phone",
+          price: 99,
+          category: "Electronics",
+          stock: 5
+        })
+      });
+      const body = await response.json();
 
-    assert.equal(response.status, 400);
-    assert.ok(body.errors.some((error) => error.field === "description"));
-    assert.ok(body.errors.some((error) => error.field === "sku"));
+      assert.equal(response.status, 400);
+      assert.ok(body.errors.some((error) => error.field === "description"));
+      assert.ok(body.errors.some((error) => error.field === "sku"));
+    });
   });
 });
 
 test("patch rejects protected fields and empty updates", async () => {
-  await withServer(async (baseUrl) => {
-    const protectedFieldResponse = await fetch(`${baseUrl}/507f1f77bcf86cd799439011`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ isActive: false })
-    });
-    const sellerUpdateResponse = await fetch(`${baseUrl}/507f1f77bcf86cd799439011`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ seller: "507f1f77bcf86cd799439012" })
-    });
-    const statusUpdateResponse = await fetch(`${baseUrl}/507f1f77bcf86cd799439011`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status: "active" })
-    });
-    const emptyUpdateResponse = await fetch(`${baseUrl}/507f1f77bcf86cd799439011`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({})
-    });
+  await withSellerToken(async (token) => {
+    await withServer(async (baseUrl) => {
+      const headers = {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`
+      };
+      const protectedFieldResponse = await fetch(`${baseUrl}/507f1f77bcf86cd799439011`, {
+        method: "PATCH",
+        headers,
+        body: JSON.stringify({ isActive: false })
+      });
+      const sellerUpdateResponse = await fetch(`${baseUrl}/507f1f77bcf86cd799439011`, {
+        method: "PATCH",
+        headers,
+        body: JSON.stringify({ seller: "507f1f77bcf86cd799439012" })
+      });
+      const statusUpdateResponse = await fetch(`${baseUrl}/507f1f77bcf86cd799439011`, {
+        method: "PATCH",
+        headers,
+        body: JSON.stringify({ status: "active" })
+      });
+      const emptyUpdateResponse = await fetch(`${baseUrl}/507f1f77bcf86cd799439011`, {
+        method: "PATCH",
+        headers,
+        body: JSON.stringify({})
+      });
 
-    assert.equal(protectedFieldResponse.status, 400);
-    assert.equal(sellerUpdateResponse.status, 400);
-    assert.equal(statusUpdateResponse.status, 400);
-    assert.equal(emptyUpdateResponse.status, 400);
+      assert.equal(protectedFieldResponse.status, 400);
+      assert.equal(sellerUpdateResponse.status, 400);
+      assert.equal(statusUpdateResponse.status, 400);
+      assert.equal(emptyUpdateResponse.status, 400);
+    });
   });
+});
+
+test("seller cannot delete another seller's product", async () => {
+  const originalFindById = Product.findById;
+  Product.findById = () => ({
+    populate: async () => ({
+      _id: SELLER_ID,
+      seller: { _id: OTHER_SELLER_ID, name: "Other Seller" }
+    })
+  });
+
+  try {
+    await withSellerToken(async (token) => {
+      await withServer(async (baseUrl) => {
+        const res = await fetch(`${baseUrl}/${SELLER_ID}`, {
+          method: "DELETE",
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        assert.equal(res.status, 403);
+      });
+    });
+  } finally {
+    Product.findById = originalFindById;
+  }
 });
 
 test("list rejects limits above the configured maximum", async () => {

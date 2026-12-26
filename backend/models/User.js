@@ -32,6 +32,21 @@ const userSchema = new mongoose.Schema(
       type: Date,
       select: false
     },
+
+    isEmailVerified: {
+    type: Boolean,
+    default: false
+    },
+
+    emailVerificationTokenHash: {
+      type: String,
+      select: false
+    },
+
+  emailVerificationExpires: {
+    type: Date,
+    select: false
+  },
     
     role: {
       type: String,
