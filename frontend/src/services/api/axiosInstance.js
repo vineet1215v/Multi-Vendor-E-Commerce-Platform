@@ -6,7 +6,7 @@ import { normalizeApiError } from './errorNormalizer'
 export const axiosInstance = axios.create({
   baseURL: env.apiUrl,
   withCredentials: true,
-  timeout: 15000,
+  timeout: 45000, // Allows Render free-tier cold start without premature timeout
   headers: {
     'Content-Type': 'application/json',
   },

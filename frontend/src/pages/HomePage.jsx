@@ -106,23 +106,41 @@ export function HomePage() {
   const [products, setProducts] = useState([])
   const [categories, setCategories] = useState([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState(null)
+  const [reloadKey, setReloadKey] = useState(0)
   const [slide, setSlide] = useState(0)
   const [newsletterEmail, setNewsletterEmail] = useState('')
 
   useEffect(() => {
     let active = true
-    Promise.all([productService.getAllForHome(), productService.getCategories()]).then(
-      ([prods, cats]) => {
+    Promise.allSettled([productService.getAllForHome(), productService.getCategories()])
+      .then(([prodRes, catRes]) => {
         if (!active) return
-        setProducts(prods)
-        setCategories(cats)
-        setLoading(false)
-      }
-    )
+        if (prodRes.status === 'fulfilled') {
+          setProducts(Array.isArray(prodRes.value) ? prodRes.value : [])
+          setLoadError(null)
+        } else {
+          setLoadError(
+            prodRes.reason?.message || 'Unable to load products right now. Please try again.'
+          )
+        }
+        if (catRes.status === 'fulfilled') {
+          setCategories(Array.isArray(catRes.value) ? catRes.value : [])
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
     return () => {
       active = false
     }
-  }, [])
+  }, [reloadKey])
+
+  const handleRetryLoad = () => {
+    setLoading(true)
+    setLoadError(null)
+    setReloadKey((k) => k + 1)
+  }
 
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -276,7 +294,7 @@ export function HomePage() {
         <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-4 lg:grid-cols-8">
           {categories.map((cat) => (
             <Link
-              key={cat.id}
+              key={cat._id || cat.id || cat.slug}
               to={`/categories/${cat.slug}`}
               className="group surface-card flex flex-col items-center p-2.5 text-center transition hover:border-[var(--color-primary-200)] hover:shadow-md"
             >
@@ -298,6 +316,18 @@ export function HomePage() {
 
       {/* Today's Deals */}
       <div className="container-page">
+        {loadError && !loading && (
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            <span>{loadError} (Render free tier can take ~30s to wake up.)</span>
+            <button
+              type="button"
+              onClick={handleRetryLoad}
+              className="rounded-lg bg-[var(--color-primary)] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[var(--color-primary-hover)]"
+            >
+              Retry
+            </button>
+          </div>
+        )}
         <ProductRow
           title="Today's Best Deals"
           subtitle="Limited-time price drops from verified sellers"
