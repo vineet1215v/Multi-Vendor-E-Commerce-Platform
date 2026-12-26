@@ -21,6 +21,11 @@ export function normalizeApiError(error) {
   }
 
   if (error.request) {
+    console.error('[API Network Error]', {
+      url: `${error.config?.baseURL || ''}${error.config?.url || ''}`,
+      code: error.code,
+      message: error.message,
+    })
     const code = error.code ? ` (${error.code})` : ''
     return {
       status: 0,
