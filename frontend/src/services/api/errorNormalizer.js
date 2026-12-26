@@ -21,10 +21,11 @@ export function normalizeApiError(error) {
   }
 
   if (error.request) {
+    const code = error.code ? ` (${error.code})` : ''
     return {
       status: 0,
       message:
-        'Unable to reach the server. Please check your connection or switch to mock mode.',
+        `Unable to reach the server${code}. Please check your connection and tap Retry.`,
       errors: [],
     }
   }

@@ -110,7 +110,10 @@ export const productService = {
       }
       if (['price_asc', 'price_desc', 'newest'].includes(params.sort)) apiParams.sort = params.sort
 
-      const res = await axiosInstance.get('/products', { params: apiParams })
+      const res = await axiosInstance.get('/products', {
+        params: apiParams,
+        withCredentials: false,
+      })
       return {
         data: res.data?.data || [],
         meta: res.data?.meta || {
@@ -140,7 +143,10 @@ export const productService = {
 
   async getAllForHome() {
     if (shouldUseRealApi('products')) {
-      const res = await axiosInstance.get('/products', { params: { page: 1, limit: 24 } })
+      const res = await axiosInstance.get('/products', {
+        params: { page: 1, limit: 24 },
+        withCredentials: false,
+      })
       return res.data?.data || []
     }
     await MOCK_DELAY(120)
@@ -149,7 +155,7 @@ export const productService = {
 
   async getProductById(id) {
     if (shouldUseRealApi('products')) {
-      const res = await axiosInstance.get(`/products/${id}`)
+      const res = await axiosInstance.get(`/products/${id}`, { withCredentials: false })
       return res.data?.data
     }
     await MOCK_DELAY(140)
@@ -160,7 +166,7 @@ export const productService = {
 
   async getCategories() {
     if (shouldUseRealApi('categories')) {
-      const res = await axiosInstance.get('/categories')
+      const res = await axiosInstance.get('/categories', { withCredentials: false })
       return res.data?.data || []
     }
     await MOCK_DELAY(100)
@@ -173,7 +179,7 @@ export const productService = {
 
   async getReviews(productId) {
     if (shouldUseRealApi('reviews')) {
-      const res = await axiosInstance.get(`/reviews/product/${productId}`)
+      const res = await axiosInstance.get(`/reviews/product/${productId}`, { withCredentials: false })
       return (res.data?.data || []).map((r) => ({
         id: r._id,
         productId: r.product,
